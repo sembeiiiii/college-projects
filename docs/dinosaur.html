@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>恐龍跑酷 · Dinosaur Runner</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: linear-gradient(180deg, #0d1117 0%, #1a1f3a 100%);
+    color: #e0e6f0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.5rem;
+  }
+  h1 { font-size: 1.5rem; margin-bottom: 0.5rem; color: #fff; letter-spacing: 2px; }
+  .subtitle { color: #8b94a8; font-size: 0.85rem; margin-bottom: 1rem; }
+  .game-wrap {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 1rem;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  canvas {
+    display: block;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #ffd89b 0%, #ffb88c 50%, #d4a373 80%, #8b6f47 100%);
+  }
+  .controls {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1rem;
+    justify-content: center;
+  }
+  button {
+    background: linear-gradient(135deg, #4f8cff, #2563eb);
+    color: white;
+    border: none;
+    padding: 0.6rem 1.2rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.2s;
+  }
+  button:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(79,140,255,0.4); }
+  .info {
+    margin-top: 1.5rem;
+    max-width: 720px;
+    width: 100%;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  kbd {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 0.8rem;
+    font-family: monospace;
+    margin: 0 2px;
+  }
+  .back { color: #8b94a8; text-decoration: none; font-size: 0.85rem; margin-bottom: 1rem; }
+  .back:hover { color: #4f8cff; }
+</style>
+</head>
+<body>
+
+<a href="index.html" class="back">← 返回專案列表</a>
+<h1>恐龍跑酷</h1>
+<p class="subtitle">DINOSAUR RUNNER · 跳過障礙吧！</p>
+
+<div class="game-wrap">
+  <canvas id="game" width="720" height="320"></canvas>
+  <div class="controls">
+    <button onclick="startGame()">開始 / 重新開始</button>
+  </div>
+</div>
+
+<div class="info">
+  <p>
+    <kbd>↑</kbd> 或 <kbd>W</kbd> 或 <kbd>Space</kbd> 跳躍
+    &nbsp;·&nbsp;
+    <kbd>↓</kbd> 或 <kbd>S</kbd> 下蹲（提前落地）
+  </p>
+  <p style="margin-top:0.5rem;color:#8b94a8">小心仙人掌（地上）和飛鳥（空中），分數隨距離增加！</p>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const GROUND_Y = H - 40;
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if ([' ', 'arrowup', 'arrowdown'].includes(e.key.toLowerCase())) e.preventDefault();
+  if (state === 'gameover' && (e.key === ' ' || e.key.toLowerCase() === 'r')) startGame();
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+class Dino {
+  constructor() {
+    this.x = 80;
+    this.y = GROUND_Y - 50;
+    this.w = 44;
+    this.h = 50;
+    this.vy = 0;
+    this.gravity = 0.8;
+    this.jumpPower = -14;
+    this.ducking = false;
+    this.legFrame = 0;
+  }
+  update() {
+    // jump
+    if ((keys['arrowup'] || keys['w'] || keys[' ']) && this.y >= GROUND_Y - this.h) {
+      this.vy = this.jumpPower;
+    }
+    // duck
+    this.ducking = (keys['arrowdown'] || keys['s']) && this.y >= GROUND_Y - this.h - 1;
+
+    if (this.ducking) {
+      this.h = 30;
+      this.y = GROUND_Y - this.h;
+    } else {
+      this.h = 50;
+    }
+
+    this.vy += this.gravity;
+    this.y += this.vy;
+    if (this.y >= GROUND_Y - this.h) {
+      this.y = GROUND_Y - this.h;
+      this.vy = 0;
+    }
+
+    // ducking falls faster
+    if (this.ducking && this.y < GROUND_Y - this.h) {
+      this.vy += 0.8;
+    }
+
+    this.legFrame = (this.legFrame + 0.3) % 2;
+  }
+  draw() {
+    ctx.save();
+    ctx.fillStyle = '#2d4a3e';
+    // body
+    const bodyW = this.ducking ? 56 : 36;
+    const bodyH = this.ducking ? 22 : 30;
+    const bx = this.x, by = this.y + (this.ducking ? 0 : 10);
+    this.roundRect(bx, by, bodyW, bodyH, 6);
+    ctx.fill();
+
+    // head
+    if (!this.ducking) {
+      this.roundRect(this.x + 22, this.y, 22, 20, 4);
+      ctx.fill();
+      // eye
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(this.x + 36, this.y + 6, 4, 4);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(this.x + 38, this.y + 7, 2, 2);
+    } else {
+      this.roundRect(this.x + 38, this.y + 4, 18, 14, 4);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(this.x + 50, this.y + 8, 3, 3);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(this.x + 51, this.y + 9, 2, 2);
+    }
+
+    // legs (animated when on ground)
+    ctx.fillStyle = '#2d4a3e';
+    const onGround = this.y >= GROUND_Y - this.h - 1;
+    if (onGround) {
+      const offset = Math.floor(this.legFrame);
+      ctx.fillRect(this.x + 4 + offset*4, this.y + this.h - 6, 6, 8);
+      ctx.fillRect(this.x + 18 - offset*4, this.y + this.h - 6, 6, 8);
+    } else {
+      ctx.fillRect(this.x + 6, this.y + this.h - 4, 6, 4);
+      ctx.fillRect(this.x + 16, this.y + this.h - 4, 6, 4);
+    }
+
+    // tail
+    if (!this.ducking) {
+      ctx.beginPath();
+      ctx.moveTo(this.x, this.y + 16);
+      ctx.lineTo(this.x - 10, this.y + 22);
+      ctx.lineTo(this.x, this.y + 28);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+  roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r);
+    ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r);
+    ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+  }
+  hitbox() {
+    return { x: this.x + 4, y: this.y + 4, w: this.w - 8, h: this.h - 6 };
+  }
+}
+
+class Cactus {
+  constructor(speed) {
+    this.size = Math.random() < 0.3 ? 'big' : (Math.random() < 0.5 ? 'med' : 'small');
+    const sizes = { small: { w: 18, h: 30 }, med: { w: 22, h: 42 }, big: { w: 28, h: 55 } };
+    const s = sizes[this.size];
+    this.w = s.w; this.h = s.h;
+    this.x = W;
+    this.y = GROUND_Y - this.h;
+    this.speed = speed;
+  }
+  update() { this.x -= this.speed; }
+  draw() {
+    ctx.fillStyle = '#4a7c4e';
+    ctx.fillRect(this.x + this.w/2 - 4, this.y, 8, this.h);
+    // arms
+    if (this.size !== 'small') {
+      ctx.fillRect(this.x, this.y + 10, 6, this.h * 0.4);
+      ctx.fillRect(this.x, this.y + 10, this.w/2 - 4, 6);
+      ctx.fillRect(this.x + this.w - 6, this.y + 16, 6, this.h * 0.35);
+      ctx.fillRect(this.x + this.w/2 + 4, this.y + 16, this.w/2 - 4, 6);
+    }
+  }
+  hitbox() { return { x: this.x + 2, y: this.y, w: this.w - 4, h: this.h }; }
+}
+
+class Bird {
+  constructor(speed) {
+    this.x = W;
+    const heights = [GROUND_Y - 100, GROUND_Y - 60, GROUND_Y - 40];
+    this.y = heights[Math.floor(Math.random() * 3)];
+    this.w = 36;
+    this.h = 24;
+    this.speed = speed;
+    this.wing = 0;
+  }
+  update() { this.x -= this.speed; this.wing += 0.2; }
+  draw() {
+    ctx.fillStyle = '#5d4e8c';
+    const wingUp = Math.sin(this.wing) > 0;
+    // body
+    ctx.beginPath();
+    ctx.ellipse(this.x + 18, this.y + 12, 14, 8, 0, 0, Math.PI*2);
+    ctx.fill();
+    // wing
+    ctx.beginPath();
+    if (wingUp) {
+      ctx.moveTo(this.x + 12, this.y + 8);
+      ctx.lineTo(this.x + 6, this.y - 4);
+      ctx.lineTo(this.x + 22, this.y + 4);
+    } else {
+      ctx.moveTo(this.x + 12, this.y + 14);
+      ctx.lineTo(this.x + 6, this.y + 24);
+      ctx.lineTo(this.x + 22, this.y + 16);
+    }
+    ctx.closePath();
+    ctx.fill();
+    // beak
+    ctx.fillStyle = '#ff9f43';
+    ctx.beginPath();
+    ctx.moveTo(this.x + 30, this.y + 12);
+    ctx.lineTo(this.x + 36, this.y + 10);
+    ctx.lineTo(this.x + 36, this.y + 14);
+    ctx.closePath();
+    ctx.fill();
+    // eye
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(this.x + 26, this.y + 9, 3, 3);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(this.x + 27, this.y + 10, 2, 2);
+  }
+  hitbox() { return { x: this.x + 4, y: this.y + 4, w: this.w - 8, h: this.h - 8 }; }
+}
+
+class Cloud {
+  constructor() {
+    this.x = W + Math.random() * 200;
+    this.y = 30 + Math.random() * 80;
+    this.scale = 0.6 + Math.random() * 0.6;
+    this.speed = 0.5;
+  }
+  update() { this.x -= this.speed; }
+  draw() {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 12*this.scale, 0, Math.PI*2);
+    ctx.arc(this.x + 14*this.scale, this.y - 4*this.scale, 14*this.scale, 0, Math.PI*2);
+    ctx.arc(this.x + 28*this.scale, this.y, 12*this.scale, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+let dino, obstacles, clouds, score, speed, frame, state, highScore;
+highScore = parseInt(localStorage.getItem('dinoHighScore') || '0');
+
+function init() {
+  dino = new Dino();
+  obstacles = [];
+  clouds = [new Cloud(), new Cloud(), new Cloud()];
+  for (const c of clouds) c.x = Math.random() * W;
+  score = 0;
+  speed = 6;
+  frame = 0;
+  state = 'idle';
+}
+
+function startGame() {
+  init();
+  state = 'play';
+}
+
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function update() {
+  if (state !== 'play') return;
+  frame++;
+  score++;
+  if (score % 500 === 0) speed += 0.5;
+
+  dino.update();
+
+  // spawn obstacles
+  const last = obstacles[obstacles.length - 1];
+  const minGap = 180 + Math.random() * 200;
+  if (!last || (W - last.x) > minGap) {
+    if (Math.random() < 0.02) {
+      if (Math.random() < 0.7 || score < 300) obstacles.push(new Cactus(speed));
+      else obstacles.push(new Bird(speed));
+    }
+  }
+
+  for (const o of obstacles) o.update();
+  obstacles = obstacles.filter(o => o.x + o.w > -10);
+
+  for (const c of clouds) c.update();
+  clouds = clouds.filter(c => c.x + 50 > -10);
+  if (clouds.length < 3 && Math.random() < 0.005) clouds.push(new Cloud());
+
+  // collision
+  const db = dino.hitbox();
+  for (const o of obstacles) {
+    if (rectsOverlap(db, o.hitbox())) {
+      state = 'gameover';
+      if (Math.floor(score/10) > highScore) {
+        highScore = Math.floor(score/10);
+        localStorage.setItem('dinoHighScore', highScore);
+      }
+    }
+  }
+}
+
+function drawGround() {
+  // ground line
+  ctx.strokeStyle = '#5d4e37';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND_Y);
+  ctx.lineTo(W, GROUND_Y);
+  ctx.stroke();
+  // ground texture
+  ctx.fillStyle = '#7a5e3a';
+  for (let i = 0; i < W; i += 30) {
+    const offset = (frame * speed) % 30;
+    ctx.fillRect(i - offset, GROUND_Y + 4, 8, 2);
+    ctx.fillRect(i - offset + 14, GROUND_Y + 10, 6, 2);
+  }
+}
+
+function drawHUD() {
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.font = 'bold 18px monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText(`HI ${String(highScore).padStart(5,'0')}  ${String(Math.floor(score/10)).padStart(5,'0')}`, W - 16, 28);
+
+  if (state === 'idle') {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('按「開始」或空白鍵開始遊戲', W/2, H/2 - 20);
+  }
+  if (state === 'gameover') {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('GAME OVER', W/2, H/2 - 30);
+    ctx.font = '16px sans-serif';
+    ctx.fillText('按 R 或空白鍵重新開始', W/2, H/2);
+  }
+}
+
+function loop() {
+  ctx.clearRect(0, 0, W, H);
+  for (const c of clouds) c.draw();
+  drawGround();
+  for (const o of obstacles) o.draw();
+  dino.draw();
+  drawHUD();
+  update();
+  requestAnimationFrame(loop);
+}
+
+init();
+loop();
+</script>
+
+</body>
+</html>

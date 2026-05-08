@@ -1,0 +1,24 @@
+# Build artifacts
+*.exe
+*.obj
+*.o
+*.tds
+*.res
+*.zip
+
+# Borland C++ Builder temp files
+*.~cpp
+*.~h
+*.~dfm
+*.~bpr
+*.~ddp
+*.ddp
+
+# Dev-C++ project files
+*.dev
+*.layout
+
+# Python
+venv/
+__pycache__/
+*.pyc

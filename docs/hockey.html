@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>瘋狂曲棍球 · Crazy Hockey</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: radial-gradient(ellipse at center, #1a1f3a 0%, #0a0d1f 100%);
+    color: #e0e6f0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.5rem;
+  }
+  h1 { font-size: 1.5rem; margin-bottom: 0.5rem; color: #fff; letter-spacing: 2px; }
+  .subtitle { color: #8b94a8; font-size: 0.85rem; margin-bottom: 1rem; }
+  .game-wrap {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 1rem;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  canvas {
+    display: block;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #2a3556 0%, #1a2444 50%, #2a3556 100%);
+  }
+  .controls {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  button {
+    background: linear-gradient(135deg, #4f8cff, #2563eb);
+    color: white;
+    border: none;
+    padding: 0.6rem 1.2rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.2s;
+  }
+  button:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(79,140,255,0.4); }
+  button:active { transform: translateY(0); }
+  button.secondary { background: linear-gradient(135deg, #6b7280, #4b5563); }
+  .info {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    margin-top: 1.5rem;
+    max-width: 720px;
+    width: 100%;
+    font-size: 0.85rem;
+  }
+  .info-box {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 1rem;
+  }
+  .info-box h3 { font-size: 0.9rem; margin-bottom: 0.5rem; }
+  .red-text { color: #ff6b6b; }
+  .blue-text { color: #4ecdc4; }
+  kbd {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 0.75rem;
+    font-family: monospace;
+  }
+  .back { color: #8b94a8; text-decoration: none; font-size: 0.85rem; margin-bottom: 1rem; }
+  .back:hover { color: #4f8cff; }
+</style>
+</head>
+<body>
+
+<a href="index.html" class="back">← 返回專案列表</a>
+<h1>瘋狂曲棍球</h1>
+<p class="subtitle">CRAZY HOCKEY · 雙人對戰</p>
+
+<div class="game-wrap">
+  <canvas id="game" width="720" height="540"></canvas>
+  <div class="controls">
+    <button onclick="startGame()">開始 / 重新開始</button>
+    <button class="secondary" onclick="addBall()">加一顆球</button>
+  </div>
+</div>
+
+<div class="info">
+  <div class="info-box">
+    <h3 class="red-text">🔴 紅方（下半場）</h3>
+    <p><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 移動板子</p>
+  </div>
+  <div class="info-box">
+    <h3 class="blue-text">🔵 藍方（上半場）</h3>
+    <p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 移動板子</p>
+  </div>
+  <div class="info-box">
+    <h3>⬜ 白色障礙物</h3>
+    <p>碰到的玩家板子 +50 寬度</p>
+  </div>
+  <div class="info-box">
+    <h3>🔲 灰色障礙物</h3>
+    <p>碰到的玩家板子縮小 80%</p>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault(); });
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+class Ball {
+  constructor() {
+    const types = [
+      { color: '#ff4757', speed: 6, score: 5 },
+      { color: '#2ed573', speed: 5, score: 3 },
+      { color: '#5352ed', speed: 4, score: 1 }
+    ];
+    const t = types[Math.floor(Math.random()*3)];
+    this.x = Math.random() * (W - 60) + 30;
+    this.y = H / 2;
+    this.r = 14;
+    this.color = t.color;
+    this.score = t.score;
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    this.dx = t.speed * (Math.random() < 0.5 ? -1 : 1);
+    this.dy = t.speed * dir;
+    this.lastHit = null;
+    this.alive = true;
+    this.glow = 0;
+  }
+  update() {
+    this.x += this.dx;
+    this.y += this.dy;
+    if (this.x - this.r < 0 || this.x + this.r > W) this.dx = -this.dx;
+    this.glow = Math.max(0, this.glow - 0.05);
+  }
+  draw() {
+    ctx.save();
+    if (this.glow > 0) {
+      ctx.shadowColor = this.color;
+      ctx.shadowBlur = 20 * this.glow;
+    }
+    const grad = ctx.createRadialGradient(this.x - 4, this.y - 4, 2, this.x, this.y, this.r);
+    grad.addColorStop(0, '#fff');
+    grad.addColorStop(0.3, this.color);
+    grad.addColorStop(1, this.color);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+class Paddle {
+  constructor(y, color, isRed) {
+    this.x = W/2 - 60;
+    this.y = y;
+    this.w = 120;
+    this.h = 16;
+    this.color = color;
+    this.isRed = isRed;
+    this.speed = 7;
+  }
+  draw() {
+    const grad = ctx.createLinearGradient(this.x, this.y, this.x, this.y + this.h);
+    grad.addColorStop(0, this.color);
+    grad.addColorStop(1, this.shadeColor(this.color, -30));
+    ctx.fillStyle = grad;
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = 12;
+    this.roundRect(this.x, this.y, this.w, this.h, 6);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r);
+    ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r);
+    ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+  }
+  shadeColor(col, p) {
+    const num = parseInt(col.slice(1), 16);
+    let r = (num >> 16) + p, g = ((num >> 8) & 0xff) + p, b = (num & 0xff) + p;
+    r = Math.max(0, Math.min(255, r));
+    g = Math.max(0, Math.min(255, g));
+    b = Math.max(0, Math.min(255, b));
+    return '#' + ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
+  }
+}
+
+class Obstacle {
+  constructor() {
+    this.w = 50;
+    this.h = 50;
+    this.x = Math.random() * (W - this.w - 100) + 50;
+    this.y = Math.random() * 200 + H/2 - 100;
+    this.isWhite = Math.random() < 0.5;
+    this.color = this.isWhite ? '#f1f2f6' : '#57606f';
+  }
+  draw() {
+    ctx.save();
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = this.color;
+    const r = 8;
+    ctx.beginPath();
+    ctx.moveTo(this.x+r, this.y);
+    ctx.arcTo(this.x+this.w, this.y, this.x+this.w, this.y+this.h, r);
+    ctx.arcTo(this.x+this.w, this.y+this.h, this.x, this.y+this.h, r);
+    ctx.arcTo(this.x, this.y+this.h, this.x, this.y, r);
+    ctx.arcTo(this.x, this.y, this.x+this.w, this.y, r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+let balls = [], obstacle = null;
+let redPaddle, bluePaddle;
+let scoreRed = 0, scoreBlue = 0;
+let gameTime = 60, crazyTime = 15, mode = 'idle';
+let timerId = null;
+
+function init() {
+  balls = [];
+  redPaddle = new Paddle(H - 60, '#ff4757', true);
+  bluePaddle = new Paddle(40, '#4ecdc4', false);
+  obstacle = new Obstacle();
+  scoreRed = 0; scoreBlue = 0;
+  gameTime = 60; crazyTime = 15;
+}
+
+function startGame() {
+  if (timerId) clearInterval(timerId);
+  init();
+  balls.push(new Ball());
+  mode = 'normal';
+  timerId = setInterval(tickTimer, 1000);
+}
+
+function addBall() {
+  if (mode !== 'idle') balls.push(new Ball());
+}
+
+function tickTimer() {
+  if (mode === 'normal') {
+    gameTime--;
+    if (gameTime % 5 === 0 && gameTime > 0) balls.push(new Ball());
+    if (gameTime <= 0) {
+      mode = 'crazy';
+      balls = [];
+    }
+  } else if (mode === 'crazy') {
+    crazyTime--;
+    balls.push(new Ball());
+    if (crazyTime <= 0) {
+      mode = 'gameover';
+      clearInterval(timerId);
+    }
+  }
+}
+
+function checkCircleRect(cx, cy, cr, rx, ry, rw, rh) {
+  const closestX = Math.max(rx, Math.min(cx, rx + rw));
+  const closestY = Math.max(ry, Math.min(cy, ry + rh));
+  const dx = cx - closestX, dy = cy - closestY;
+  return { hit: (dx*dx + dy*dy) <= cr*cr, dx, dy };
+}
+
+function update() {
+  // Red paddle (arrow keys, lower half only)
+  if (redPaddle) {
+    if (keys['arrowleft'] && redPaddle.x > 0) redPaddle.x -= redPaddle.speed;
+    if (keys['arrowright'] && redPaddle.x + redPaddle.w < W) redPaddle.x += redPaddle.speed;
+    if (keys['arrowup'] && redPaddle.y > H/2) redPaddle.y -= redPaddle.speed;
+    if (keys['arrowdown'] && redPaddle.y + redPaddle.h < H) redPaddle.y += redPaddle.speed;
+  }
+  // Blue paddle (WASD, upper half only)
+  if (bluePaddle) {
+    if (keys['a'] && bluePaddle.x > 0) bluePaddle.x -= bluePaddle.speed;
+    if (keys['d'] && bluePaddle.x + bluePaddle.w < W) bluePaddle.x += bluePaddle.speed;
+    if (keys['w'] && bluePaddle.y > 0) bluePaddle.y -= bluePaddle.speed;
+    if (keys['s'] && bluePaddle.y + bluePaddle.h < H/2 - bluePaddle.h) bluePaddle.y += bluePaddle.speed;
+  }
+
+  for (const b of balls) {
+    if (!b.alive) continue;
+    b.update();
+
+    // collide with paddles
+    for (const p of [redPaddle, bluePaddle]) {
+      if (!p) continue;
+      const c = checkCircleRect(b.x, b.y, b.r, p.x, p.y, p.w, p.h);
+      if (c.hit) {
+        if (c.dx === 0 && c.dy === 0) {
+          b.dy = -b.dy;
+        } else {
+          if (Math.abs(c.dx) > Math.abs(c.dy)) b.dx = -b.dx;
+          else b.dy = -b.dy;
+        }
+        // push out
+        const overlap = b.r - Math.sqrt(c.dx*c.dx + c.dy*c.dy) + 1;
+        if (overlap > 0 && (c.dx !== 0 || c.dy !== 0)) {
+          const len = Math.sqrt(c.dx*c.dx + c.dy*c.dy) || 1;
+          b.x += c.dx/len * overlap;
+          b.y += c.dy/len * overlap;
+        }
+        b.lastHit = p.isRed ? 'red' : 'blue';
+        b.glow = 1;
+      }
+    }
+
+    // collide with obstacle
+    if (obstacle) {
+      const c = checkCircleRect(b.x, b.y, b.r, obstacle.x, obstacle.y, obstacle.w, obstacle.h);
+      if (c.hit) {
+        b.dx = -b.dx; b.dy = -b.dy;
+        const target = b.lastHit === 'red' ? redPaddle : (b.lastHit === 'blue' ? bluePaddle : null);
+        if (target) {
+          if (obstacle.isWhite) target.w += 50;
+          else target.w = Math.max(40, target.w * 0.8);
+        }
+        obstacle = null;
+        setTimeout(() => { if (mode !== 'idle' && mode !== 'gameover') obstacle = new Obstacle(); }, 1500);
+      }
+    }
+
+    // ball off-screen scoring
+    if (b.y - b.r > H) { scoreBlue += b.score; b.alive = false; }
+    if (b.y + b.r < 0) { scoreRed += b.score; b.alive = false; }
+  }
+
+  balls = balls.filter(b => b.alive);
+}
+
+function drawField() {
+  // crazy mode background
+  if (mode === 'crazy') {
+    ctx.fillStyle = '#0a0d1f';
+    ctx.fillRect(0, 0, W, H);
+  }
+  // mid line
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 10]);
+  ctx.beginPath();
+  ctx.moveTo(0, H/2);
+  ctx.lineTo(W, H/2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // center circle
+  ctx.beginPath();
+  ctx.arc(W/2, H/2, 60, 0, Math.PI*2);
+  ctx.stroke();
+
+  // goal areas
+  ctx.fillStyle = 'rgba(255, 71, 87, 0.05)';
+  ctx.fillRect(0, H - 30, W, 30);
+  ctx.fillStyle = 'rgba(78, 205, 196, 0.05)';
+  ctx.fillRect(0, 0, W, 30);
+}
+
+function drawHUD() {
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 32px sans-serif';
+  ctx.textAlign = 'center';
+
+  // scores
+  ctx.fillStyle = '#4ecdc4';
+  ctx.fillText(scoreBlue, W/2 - 80, H/2 - 80);
+  ctx.fillStyle = '#ff4757';
+  ctx.fillText(scoreRed, W/2 + 80, H/2 + 100);
+
+  // timer
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillStyle = mode === 'crazy' ? '#ff6b6b' : '#fff';
+  let timeText = '';
+  if (mode === 'normal') timeText = `⏱ ${gameTime}s`;
+  else if (mode === 'crazy') timeText = `🔥 CRAZY MODE ${crazyTime}s`;
+  else if (mode === 'gameover') {
+    const winner = scoreRed > scoreBlue ? '🔴 紅方獲勝' : (scoreBlue > scoreRed ? '🔵 藍方獲勝' : '平手');
+    timeText = `遊戲結束 · ${winner}`;
+  } else timeText = '按「開始」按鈕開始遊戲';
+  ctx.fillText(timeText, W/2, H/2 + 8);
+}
+
+function loop() {
+  ctx.clearRect(0, 0, W, H);
+  drawField();
+  if (mode !== 'idle') {
+    update();
+    if (obstacle) obstacle.draw();
+    for (const b of balls) b.draw();
+    if (redPaddle) redPaddle.draw();
+    if (bluePaddle) bluePaddle.draw();
+  }
+  drawHUD();
+  requestAnimationFrame(loop);
+}
+
+init();
+loop();
+</script>
+
+</body>
+</html>

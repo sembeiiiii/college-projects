@@ -1,0 +1,142 @@
+object Form1: TForm1
+  Left = 500
+  Top = 2
+  AutoScroll = False
+  Caption = 'Form1'
+  ClientHeight = 765
+  ClientWidth = 606
+  Color = clGradientInactiveCaption
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -11
+  Font.Name = 'MS Sans Serif'
+  Font.Style = []
+  OldCreateOrder = False
+  PixelsPerInch = 96
+  TextHeight = 13
+  object Shape1: TShape
+    Left = 177
+    Top = 648
+    Width = 184
+    Height = 25
+    Brush.Color = clRed
+  end
+  object Shape2: TShape
+    Left = 185
+    Top = 88
+    Width = 184
+    Height = 25
+    Brush.Color = clHighlight
+  end
+  object Label1: TLabel
+    Left = 0
+    Top = 736
+    Width = 89
+    Height = 25
+    Alignment = taRightJustify
+    AutoSize = False
+    Color = clRed
+    Font.Charset = ANSI_CHARSET
+    Font.Color = clWhite
+    Font.Height = -21
+    Font.Name = #24494#36575#27491#40657#39636
+    Font.Style = [fsBold]
+    ParentColor = False
+    ParentFont = False
+  end
+  object Label2: TLabel
+    Left = 512
+    Top = 0
+    Width = 89
+    Height = 25
+    Alignment = taRightJustify
+    AutoSize = False
+    Color = clHighlight
+    Font.Charset = ANSI_CHARSET
+    Font.Color = clWhite
+    Font.Height = -21
+    Font.Name = #24494#36575#27491#40657#39636
+    Font.Style = [fsBold]
+    ParentColor = False
+    ParentFont = False
+  end
+  object Label3: TLabel
+    Left = 512
+    Top = 0
+    Width = 62
+    Height = 24
+    Caption = #35336#20998#26495':'
+    Color = clHighlight
+    Font.Charset = ANSI_CHARSET
+    Font.Color = clWhite
+    Font.Height = -19
+    Font.Name = #24494#36575#27491#40657#39636
+    Font.Style = [fsBold]
+    ParentColor = False
+    ParentFont = False
+  end
+  object Label4: TLabel
+    Left = 0
+    Top = 736
+    Width = 62
+    Height = 24
+    Caption = #35336#20998#26495':'
+    Color = clRed
+    Font.Charset = ANSI_CHARSET
+    Font.Color = clWhite
+    Font.Height = -19
+    Font.Name = #24494#36575#27491#40657#39636
+    Font.Style = [fsBold]
+    ParentColor = False
+    ParentFont = False
+  end
+  object Button1: TButton
+    Left = 528
+    Top = 664
+    Width = 73
+    Height = 41
+    Caption = #21152#29699
+    Font.Charset = ANSI_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -16
+    Font.Name = #24494#36575#27491#40657#39636
+    Font.Style = []
+    ParentFont = False
+    TabOrder = 0
+    TabStop = False
+    OnClick = Button1Click
+  end
+  object Button3: TButton
+    Left = 528
+    Top = 712
+    Width = 75
+    Height = 49
+    Caption = #37325#26032#19968#23616
+    Font.Charset = ANSI_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -16
+    Font.Name = #24494#36575#27491#40657#39636
+    Font.Style = []
+    ParentFont = False
+    TabOrder = 1
+    TabStop = False
+    OnClick = Button3Click
+  end
+  object Timer1: TTimer
+    Interval = 8
+    OnTimer = Timer1Timer
+    Left = 560
+    Top = 432
+  end
+  object Timer2: TTimer
+    OnTimer = Timer2Timer
+    Left = 560
+    Top = 464
+  end
+  object Timer3: TTimer
+    Enabled = False
+    OnTimer = Timer3Timer
+    Left = 560
+    Top = 496
+  end
+end
