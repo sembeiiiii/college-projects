@@ -115,8 +115,8 @@ class Dino {
     this.w = 44;
     this.h = 50;
     this.vy = 0;
-    this.gravity = 0.8;
-    this.jumpPower = -14;
+    this.gravity = 0.55;
+    this.jumpPower = -11;
     this.ducking = false;
     this.legFrame = 0;
   }
@@ -317,7 +317,7 @@ function init() {
   clouds = [new Cloud(), new Cloud(), new Cloud()];
   for (const c of clouds) c.x = Math.random() * W;
   score = 0;
-  speed = 6;
+  speed = 4;
   frame = 0;
   state = 'idle';
 }
@@ -335,7 +335,7 @@ function update() {
   if (state !== 'play') return;
   frame++;
   score++;
-  if (score % 500 === 0) speed += 0.5;
+  if (score % 800 === 0) speed += 0.3;
 
   dino.update();
 
